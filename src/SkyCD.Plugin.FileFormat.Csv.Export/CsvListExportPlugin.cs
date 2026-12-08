@@ -7,7 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CsvHelper;
 using SkyCD.SDK.Capabilities.FileFormats;
-using SkyCD.Plugin.EncodingProfiles;
+using SkyCD.Text.Encodings;
 using SkyCD.Plugin.ExportFormatting;
 using SkyCD.Plugin.FileFormat.Csv.Export.Exceptions;
 using SkyCD.Plugin.FileFormat.Csv.Export.Models;
