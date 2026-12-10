@@ -1,21 +1,12 @@
-using System;
 using System.Collections.Generic;
 
 namespace SkyCD.Plugin.FileFormat.Csv.Export.Models;
 
 /// <summary>
-/// Payload for the configurable catalog-list CSV export (format id <c>skycd-csv-list</c>).
-/// Carries the visible result/list rows in export order plus the export configuration,
-/// so column selection, order, delimiter, encoding and header settings travel with the data.
+/// Options for the configurable catalog-list CSV export.
 /// </summary>
-public sealed record CsvListExportRequest
+public sealed record CsvListExportOptions
 {
-    /// <summary>
-    /// Gets the rows to export in the exact order they must appear in the file.
-    /// Rows stream through the writer; the full set is never buffered.
-    /// </summary>
-    public required IEnumerable<Dictionary<string, object?>> Rows { get; init; }
-
     /// <summary>
     /// Gets the selected columns in deterministic export order. When null, the default
     /// column set (Name, Path, Kind, SizeBytes, Modified, Description, Disk) is used.

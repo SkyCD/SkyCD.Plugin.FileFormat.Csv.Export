@@ -3,9 +3,11 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using CsvHelper;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Text.Encodings;
 using SkyCD.Plugin.ExportFormatting;
@@ -23,7 +25,7 @@ namespace SkyCD.Plugin.FileFormat.Csv.Export;
 /// the request explicitly opts into raw mode. Rows stream through the writer so large
 /// exports never load the full result set into memory.
 /// </summary>
-public sealed class CsvListExportPlugin : IFileFormatPluginCapability, IDataLossAwareFileFormatCapability
+public sealed class CsvListExportPlugin : IFileExporter
 {
     public static readonly IReadOnlyList<string> DefaultColumns =
         ["Name", "Path", "Kind", "SizeBytes", "Modified", "Description", "Disk"];
@@ -35,7 +37,7 @@ public sealed class CsvListExportPlugin : IFileFormatPluginCapability, IDataLoss
             ["Path"] = ["path", "fullpath", "relativepath", "full_path"],
             ["Kind"] = ["kind", "type", "entrykind"],
             ["SizeBytes"] = ["sizebytes", "size"],
-            ["Modified"] = ["modified", "modifiedutc", "lastmodified", "lastmodifiedutc", "date"],
+            ["Modified"] = ["modified", "modifiedutc", "lastmodified", "lastmodifiedutc", "date", "lastwritetime"],
             ["Description"] = ["description", "comment", "info"],
             ["Disk"] = ["disk", "media", "medianame", "diskname"]
         };
@@ -54,43 +56,51 @@ public sealed class CsvListExportPlugin : IFileFormatPluginCapability, IDataLoss
             CanRead: false,
             CanWrite: true);
 
-    public bool PreservesCatalogScope => false;
-
-    public FileFormatDataLossAssessment AssessDataLoss(FileFormatDataLossRequest request) =>
-        new(FileFormatDataLossAssessmentBuilder.AssessEntries(request,
-            FileFormatEntryFieldSupport.Kind | FileFormatEntryFieldSupport.Size));
-
-    public async Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request,
+    public async Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
+        IAsyncEnumerable<CatalogRecord> records,
         CancellationToken cancellationToken = default)
     {
-        try
+        var entries = await records.Select(ToLossEntry).ToArrayAsync(cancellationToken);
+        var request = new FileFormatDataLossRequest(SupportedFormat.FormatId, fileName, entries, [], "en");
+        var items = FileFormatDataLossAssessmentBuilder.AssessEntries(request,
+            FileFormatEntryFieldSupport.Kind | FileFormatEntryFieldSupport.Size);
+        return items;
+    }
+
+    private static FileFormatDataLossEntry ToLossEntry(CatalogRecord record) =>
+        new(record.Id, record.ParentId, record.Name, record.Kind.ToString(), record.Size, record.Status,
+            record.Properties.ToDictionary(static pair => pair.Key, static _ => (string?)null));
+
+    public Task<long> WriteAsync(string destinationPath, IAsyncEnumerable<CatalogRecord> records,
+        IReadOnlyDictionary<string, object?>? metadata = null, CancellationToken cancellationToken = default) =>
+        WriteAsync(destinationPath, records, new CsvListExportOptions(), cancellationToken);
+
+    /// <summary>Writes the record stream using the selected list export settings.</summary>
+    public async Task<long> WriteAsync(string destinationPath, IAsyncEnumerable<CatalogRecord> records,
+        CsvListExportOptions export,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var encoding = ResolveEncoding(export.EncodingName);
+        ValidateSeparator(export.Separator);
+        var columns = export.Columns is { Count: > 0 } ? export.Columns.ToArray() : DefaultColumns;
+        var options = new CsvWriterOptions
         {
-            var export = NormalizeRequest(request.Payload);
-            var encoding = ResolveEncoding(export.EncodingName);
-            ValidateSeparator(export.Separator);
+            Separator = export.Separator,
+            NewLine = "\r\n",
+            Mode = CsvMode.Rfc4180,
+            Quoting = CsvQuoting.WhenNeededOrWhitespace,
+            Injection = CsvInjection.None,
+            WriteByteOrderMark = false,
+            HasHeader = false
+        };
 
-            var columns = export.Columns is { Count: > 0 }
-                ? export.Columns.ToArray()
-                : DefaultColumns.ToArray();
-
-            // CsvHelper handles RFC 4180 quoting (separator, quotes, CR, LF in fields).
-            // We configure WhenNeededOrWhitespace so leading/trailing spaces also trigger quoting.
-            // Formula neutralization (prefix with ') is applied before passing to CsvHelper.
-            var options = new CsvWriterOptions
-            {
-                Separator = export.Separator,
-                NewLine = "\r\n",
-                Mode = CsvMode.Rfc4180,
-                Quoting = CsvQuoting.WhenNeededOrWhitespace,
-                Injection = CsvInjection.None,
-                WriteByteOrderMark = false,
-                HasHeader = false
-            };
-
-            // StreamWriter carries the encoding (and writes BOM bytes for UTF-8-with-BOM).
-            await using var streamWriter = new StreamWriter(request.Target, encoding, leaveOpen: true);
+        long bytesWritten;
+        await using (var output = new FileStream(destinationPath, FileMode.CreateNew, FileAccess.Write,
+                         FileShare.None, bufferSize: 4096, useAsync: true))
+        {
+            await using var streamWriter = new StreamWriter(output, encoding, leaveOpen: true);
             await using var csvWriter = CsvWriter.Create(streamWriter, options, leaveOpen: true);
-
             if (export.IncludeHeader)
             {
                 foreach (var column in columns)
@@ -101,130 +111,67 @@ public sealed class CsvListExportPlugin : IFileFormatPluginCapability, IDataLoss
                 await csvWriter.EndRecordAsync();
             }
 
-            var total = export.Rows is ICollection<Dictionary<string, object?>> sized ? sized.Count : (int?)null;
-            var written = 0;
-            foreach (var row in export.Rows)
+            await foreach (var row in records.WithCancellation(cancellationToken))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-
                 foreach (var column in columns)
                 {
-                    var fieldText = FormatValue(ResolveValue(row, column), column, export);
-                    if (ReferenceEquals(fieldText, QuotedEmptySentinel))
-                    {
-                        // Empty string — write with forced quoting to distinguish from null.
-                        csvWriter.WriteField(string.Empty, CsvQuoting.Always);
-                    }
-                    else if (fieldText is null || fieldText.Length == 0)
-                    {
-                        // Null field — write as empty without quoting.
-                        csvWriter.WriteField(string.Empty, CsvQuoting.WhenNeeded);
-                    }
-                    else
-                    {
-                        // CsvHelper quotes the value when it contains the separator,
-                        // a quote, CR, LF, or leading/trailing whitespace.
-                        csvWriter.WriteField(fieldText, CsvQuoting.WhenNeededOrWhitespace);
-                    }
+                    var field = FormatValue(ResolveValue(row, column), column, export);
+                    csvWriter.WriteField(ReferenceEquals(field, QuotedEmptySentinel) ? string.Empty : field ?? string.Empty,
+                        ReferenceEquals(field, QuotedEmptySentinel) ? CsvQuoting.Always : CsvQuoting.WhenNeededOrWhitespace);
                 }
 
                 await csvWriter.EndRecordAsync();
-                written++;
-                if (written % 64 == 0 || (total.HasValue && written == total.Value))
-                {
-                    request.Progress?.Report(total.HasValue && total.Value > 0
-                        ? Math.Clamp(written * 100 / total.Value, 0, 100)
-                        : Math.Min(99, written / 64));
-                }
             }
 
-            request.Progress?.Report(100);
             await csvWriter.FlushAsync();
-            return new FileFormatWriteResult { Success = true };
+            await streamWriter.FlushAsync(cancellationToken);
+            bytesWritten = output.Length;
         }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception exception)
-        {
-            return new FileFormatWriteResult { Success = false, Error = exception.Message };
-        }
+
+        return bytesWritten;
     }
 
-    public Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request,
-        CancellationToken cancellationToken = default)
+    private static object? ResolveValue(CatalogRecord record, string column)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        return Task.FromResult(new FileFormatReadResult
-        { Success = false, Error = "Catalog list CSV export is write-only." });
-    }
-
-    private static CsvListExportRequest NormalizeRequest(object? payload)
-    {
-        if (payload is CsvListExportRequest request)
+        var normalized = column.ToLowerInvariant();
+        switch (normalized)
         {
-            ArgumentNullException.ThrowIfNull(request.Rows);
-            return request;
+            case "name":
+                return record.Name;
+            case "path" when record.Path is not null:
+                return record.Path;
+            case "kind":
+                return record.Kind.ToString().ToLowerInvariant();
+            case "type":
+                return record.Kind.ToString();
+            case "size":
+            case "sizebytes":
+                return record.Size;
+            case "id":
+            case "nodeid":
+                return record.Id;
+            case "parentid":
+                return record.ParentId;
+            case "status":
+                return record.Status;
+            case "childrencount":
+                return record.ChildrenCount;
+            case "contentsstate":
+                return record.ContentsState.ToString();
         }
 
-        return new CsvListExportRequest { Rows = CoerceRows(payload) };
-    }
-
-    private static IEnumerable<Dictionary<string, object?>> CoerceRows(object? payload)
-    {
-        if (payload is IEnumerable<Dictionary<string, object?>> rows)
+        var properties = record.Properties;
+        if (TryReadProperty(properties, column, out var value))
         {
-            return rows;
-        }
-
-        if (payload is System.Text.Json.JsonElement { ValueKind: System.Text.Json.JsonValueKind.Array } array)
-        {
-            return array.EnumerateArray().Select(element =>
-                element.ValueKind == System.Text.Json.JsonValueKind.Object
-                    ? element.EnumerateObject().ToDictionary(
-                        property => property.Name,
-                        property => ReadJsonValue(property.Value),
-                        StringComparer.OrdinalIgnoreCase)
-                    : throw new CsvListExportException("JSON array items must be objects."));
-        }
-
-        throw new CsvListExportException("Payload must be catalog rows or a JSON array of objects.");
-    }
-
-    private static object? ReadJsonValue(System.Text.Json.JsonElement element) => element.ValueKind switch
-    {
-        System.Text.Json.JsonValueKind.Null or System.Text.Json.JsonValueKind.Undefined => null,
-        System.Text.Json.JsonValueKind.String => element.GetString(),
-        System.Text.Json.JsonValueKind.Number => element.GetRawText(),
-        System.Text.Json.JsonValueKind.True => bool.TrueString,
-        System.Text.Json.JsonValueKind.False => bool.FalseString,
-        _ => element.GetRawText()
-    };
-
-    private static object? ResolveValue(Dictionary<string, object?> row, string column)
-    {
-        if (row.TryGetValue(column, out var direct))
-        {
-            return direct;
+            return value;
         }
 
         if (ColumnAliases.TryGetValue(column, out var aliases))
         {
-            foreach (var alias in aliases)
+            foreach (var alias in aliases.Where(alias => !alias.Equals(column, StringComparison.OrdinalIgnoreCase)))
             {
-                if (!alias.Equals(column, StringComparison.OrdinalIgnoreCase)
-                    && row.TryGetValue(alias, out var aliased))
-                {
-                    return aliased;
-                }
-            }
-        }
-        else
-        {
-            foreach (var (key, value) in row)
-            {
-                if (key.Equals(column, StringComparison.OrdinalIgnoreCase))
+                if (TryReadProperty(properties, alias, out value))
                 {
                     return value;
                 }
@@ -232,6 +179,34 @@ public sealed class CsvListExportPlugin : IFileFormatPluginCapability, IDataLoss
         }
 
         return null;
+    }
+
+    private static bool TryReadProperty(IReadOnlyDictionary<string, object?> properties, string name, out object? value)
+    {
+        if (!properties.TryGetValue(name, out value))
+        {
+            var match = properties.FirstOrDefault(property => property.Key.Equals(name, StringComparison.OrdinalIgnoreCase));
+            if (match.Key is null)
+            {
+                return false;
+            }
+
+            value = match.Value;
+        }
+
+        if (value is JsonElement json)
+        {
+            value = json.ValueKind switch
+            {
+                JsonValueKind.Null or JsonValueKind.Undefined => null,
+                JsonValueKind.String => json.GetString(),
+                JsonValueKind.True => bool.TrueString,
+                JsonValueKind.False => bool.FalseString,
+                _ => json.GetRawText()
+            };
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -243,7 +218,7 @@ public sealed class CsvListExportPlugin : IFileFormatPluginCapability, IDataLoss
     /// to be passed to CsvHelper, which applies RFC 4180 quoting as needed.</item>
     /// </list>
     /// </summary>
-    private static string? FormatValue(object? value, string column, CsvListExportRequest export)
+    private static string? FormatValue(object? value, string column, CsvListExportOptions export)
     {
         if (value is null)
         {
