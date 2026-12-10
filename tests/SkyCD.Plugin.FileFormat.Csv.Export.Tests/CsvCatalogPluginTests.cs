@@ -1,110 +1,64 @@
-using System.Collections.Generic;
+using System;
 using System.IO;
+using System.Linq;
 using System.Text;
-using System.Text.Json;
 using System.Threading.Tasks;
-using SkyCD.Plugin.FileFormat.Csv.Export;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 using Xunit;
 
 namespace SkyCD.Plugin.FileFormat.Csv.Export.Tests;
 
-public class CsvCatalogPluginTests
+public sealed class CsvCatalogPluginTests : IDisposable
 {
-    [Fact]
-    public void SupportedFormat_ExposesCsvExportMetadata()
-    {
-        var format = new CsvCatalogPlugin().SupportedFormat;
+    private readonly DirectoryInfo workspace = Directory.CreateTempSubdirectory("skycd-catalog-csv-");
 
-        Assert.Equal("skycd-csv", format.FormatId);
-        Assert.Contains(".csv", format.Extensions);
-        Assert.False(format.CanRead);
-        Assert.True(format.CanWrite);
+    public void Dispose() => workspace.Delete(recursive: true);
+
+    [Fact]
+    public void SupportedFormatExposesOnlyTheExporterRole()
+    {
+        var plugin = new CsvCatalogPlugin();
+        Assert.IsAssignableFrom<IFileExporter>(plugin);
+        Assert.IsNotAssignableFrom<IFileReader>(plugin);
+        Assert.Equal("skycd-csv", plugin.SupportedFormat.FormatId);
+        Assert.Contains(".csv", plugin.SupportedFormat.Extensions);
+        Assert.False(plugin.SupportedFormat.CanRead);
+        Assert.True(plugin.SupportedFormat.CanWrite);
     }
 
     [Fact]
-    public async Task ReadAsync_RejectsInput()
+    public async Task WritesOrderedTypedRecordsWithCsvQuotingAndNoBom()
     {
-        var result = await new CsvCatalogPlugin().ReadAsync(new FileFormatReadRequest
-        {
-            FormatId = "skycd-csv",
-            Source = Stream.Null
-        });
+        var path = Path.Combine(workspace.FullName, "catalog.csv");
+        CatalogRecord[] records =
+        [
+            new("folder", "A, B", CatalogRecordKind.Folder),
+            new("file", "quoted \"name\"\nnext line", CatalogRecordKind.File) { ParentId = "folder", Size = 5000000000 }
+        ];
+        IFileExporter plugin = new CsvCatalogPlugin();
 
-        Assert.False(result.Success);
-        Assert.Null(result.Payload);
+        var bytesWritten = await plugin.WriteAsync(path, records.ToAsyncEnumerable());
+
+        await using var target = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None);
+        Assert.Equal(target.Length, bytesWritten);
+        using var buffer = new MemoryStream();
+        await target.CopyToAsync(buffer);
+        var text = Encoding.UTF8.GetString(buffer.ToArray());
+        var newline = Environment.NewLine;
+        Assert.Equal("NodeId,ParentId,Kind,Name,SizeBytes" + newline +
+            "folder,,folder,\"A, B\",0" + newline +
+            "file,folder,file,\"quoted \"\"name\"\"\nnext line\",5000000000" + newline, text);
     }
 
     [Fact]
-    public async Task WriteAsync_AcceptsJsonArrayPayload()
+    public async Task DoesNotReplaceAnExistingFile()
     {
-        var payload = JsonSerializer.Deserialize<JsonElement>(
-            """
-            [
-              { "nodeId":"10", "parentId":"", "kind":"folder", "name":"Docs", "sizeBytes":"0" },
-              { "nodeId":"11", "parentId":"10", "kind":"file", "name":"readme.txt", "sizeBytes":"15" }
-            ]
-            """);
+        var path = Path.Combine(workspace.FullName, "catalog.csv");
+        await File.WriteAllTextAsync(path, "existing");
 
-        await using var target = new MemoryStream();
-        var result = await new CsvCatalogPlugin().WriteAsync(new FileFormatWriteRequest
-        {
-            FormatId = "skycd-csv",
-            Target = target,
-            Payload = payload
-        });
+        await Assert.ThrowsAsync<IOException>(() => new CsvCatalogPlugin().WriteAsync(path, AsyncEnumerable.Empty<CatalogRecord>()));
 
-        Assert.True(result.Success, result.Error);
-        var text = Encoding.UTF8.GetString(target.ToArray());
-        Assert.Contains("10,,folder,Docs,0", text);
-        Assert.Contains("11,10,file,readme.txt,15", text);
-    }
-
-    [Fact]
-    public async Task WriteAsync_AcceptsCatalogPayloadObjectWithNodes()
-    {
-        var payload = JsonSerializer.Deserialize<JsonElement>(
-            """
-            {
-              "nodes": [
-                { "NodeId":"1", "Kind":"folder", "Name":"Žąsis", "SizeBytes":0 },
-                { "NodeId":"2", "ParentId":"1", "Kind":"file", "Name":"日本語", "SizeBytes":9007199254740993 }
-              ],
-              "customFields": [{ "id":"qa", "name":"QA", "type":"text" }],
-              "virtualCollections": [{ "id":"qa-set", "name":"QA Set", "nodeIds":["2"] }]
-            }
-            """);
-
-        await using var target = new MemoryStream();
-        var result = await new CsvCatalogPlugin().WriteAsync(new FileFormatWriteRequest
-        {
-            FormatId = "skycd-csv",
-            Target = target,
-            Payload = payload
-        });
-
-        Assert.True(result.Success, result.Error);
-        var text = Encoding.UTF8.GetString(target.ToArray());
-        Assert.Contains("1,,folder,Žąsis,0", text, System.StringComparison.Ordinal);
-        Assert.Contains("2,1,file,日本語,9007199254740993", text, System.StringComparison.Ordinal);
-        Assert.DoesNotContain("customFields", text, System.StringComparison.Ordinal);
-        Assert.DoesNotContain("virtualCollections", text, System.StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task WriteAsync_QuotesMultilineNames()
-    {
-        await using var target = new MemoryStream();
-        var write = await new CsvCatalogPlugin().WriteAsync(new FileFormatWriteRequest
-        {
-            FormatId = "skycd-csv",
-            Target = target,
-            Payload = new List<Dictionary<string, object?>>
-            {
-                new() { ["NodeId"] = "file", ["Name"] = "Track, \"Live\"\nMix" }
-            }
-        });
-        Assert.True(write.Success, write.Error);
-        Assert.Contains("\"Track, \"\"Live\"\"\nMix\"", Encoding.UTF8.GetString(target.ToArray()));
+        Assert.Equal("existing", await File.ReadAllTextAsync(path));
     }
 }
