@@ -15,7 +15,7 @@
         <Authors>SkyCD</Authors>
         <AssemblyTitle>SkyCD CSV Export</AssemblyTitle>
         <Description>Exports SkyCD CSV catalogs and the current list as CSV.</Description>
-        <Version>0.1.1</Version>
+        <Version>0.1.2</Version>
         <PackageReadmeFile>README.md</PackageReadmeFile>
         <PackageLicenseExpression>MIT</PackageLicenseExpression>
         <PackageProjectUrl>https://github.com/SkyCD/SkyCD.Plugin.FileFormat.Csv.Export</PackageProjectUrl>

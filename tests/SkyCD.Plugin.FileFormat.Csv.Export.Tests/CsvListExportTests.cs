@@ -1,3 +1,4 @@
+using SkyCD.SDK.Capabilities.Properties;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -28,7 +29,7 @@ public sealed class CsvListExportTests : IDisposable
             Size = size,
             Properties = new Dictionary<string, object?>
             {
-                ["LastWriteTime"] = modified,
+                [KnownPropertyKeys.LastWriteTime] = modified,
                 ["Description"] = description,
                 ["Disk"] = disk
             }
