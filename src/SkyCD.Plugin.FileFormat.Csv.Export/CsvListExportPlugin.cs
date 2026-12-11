@@ -1,3 +1,4 @@
+using SkyCD.SDK.Capabilities.Properties;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -29,18 +30,6 @@ public sealed class CsvListExportPlugin : IFileExporter
 {
     public static readonly IReadOnlyList<string> DefaultColumns =
         ["Name", "Path", "Kind", "SizeBytes", "Modified", "Description", "Disk"];
-
-    private static readonly Dictionary<string, string[]> ColumnAliases =
-        new(StringComparer.OrdinalIgnoreCase)
-        {
-            ["Name"] = ["name"],
-            ["Path"] = ["path", "fullpath", "relativepath", "full_path"],
-            ["Kind"] = ["kind", "type", "entrykind"],
-            ["SizeBytes"] = ["sizebytes", "size"],
-            ["Modified"] = ["modified", "modifiedutc", "lastmodified", "lastmodifiedutc", "date", "lastwritetime"],
-            ["Description"] = ["description", "comment", "info"],
-            ["Disk"] = ["disk", "media", "medianame", "diskname"]
-        };
 
     private static readonly char[] FormulaTriggers = ['=', '+', '-', '@'];
 
@@ -139,7 +128,7 @@ public sealed class CsvListExportPlugin : IFileExporter
         {
             case "name":
                 return record.Name;
-            case "path" when record.Path is not null:
+            case "path":
                 return record.Path;
             case "kind":
                 return record.Kind.ToString().ToLowerInvariant();
@@ -159,26 +148,18 @@ public sealed class CsvListExportPlugin : IFileExporter
                 return record.ChildrenCount;
             case "contentsstate":
                 return record.ContentsState.ToString();
+            case "modified":
+                column = KnownPropertyKeys.LastWriteTime;
+                break;
+            case "description":
+                column = KnownPropertyKeys.Description;
+                break;
+            case "disk":
+                column = KnownPropertyKeys.VolumeLabel;
+                break;
         }
 
-        var properties = record.Properties;
-        if (TryReadProperty(properties, column, out var value))
-        {
-            return value;
-        }
-
-        if (ColumnAliases.TryGetValue(column, out var aliases))
-        {
-            foreach (var alias in aliases.Where(alias => !alias.Equals(column, StringComparison.OrdinalIgnoreCase)))
-            {
-                if (TryReadProperty(properties, alias, out value))
-                {
-                    return value;
-                }
-            }
-        }
-
-        return null;
+        return TryReadProperty(record.Properties, column, out var value) ? value : null;
     }
 
     private static bool TryReadProperty(IReadOnlyDictionary<string, object?> properties, string name, out object? value)
