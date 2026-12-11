@@ -30,8 +30,8 @@ public sealed class CsvListExportTests : IDisposable
             Properties = new Dictionary<string, object?>
             {
                 [KnownPropertyKeys.LastWriteTime] = modified,
-                ["Description"] = description,
-                ["Disk"] = disk
+                [KnownPropertyKeys.Description] = description,
+                [KnownPropertyKeys.VolumeLabel] = disk
             }
         };
 
@@ -115,6 +115,31 @@ public sealed class CsvListExportTests : IDisposable
         var lines = await ExportLinesAsync([Row("track", null, 0, description: string.Empty)],
             new CsvListExportOptions { Columns = ["Path", "Description", "Unknown"] });
         Assert.Equal(",\"\",", lines[1]);
+    }
+
+    [Fact]
+    public async Task BuiltInColumnsIgnoreAlternateProperties()
+    {
+        var record = Row("track", null, 0) with
+        {
+            Properties = new Dictionary<string, object?>
+            {
+                ["Path"] = "/wrong-path",
+                ["fullpath"] = "/wrong-full-path",
+                ["date"] = "2024-01-05",
+                [KnownPropertyKeys.Comment] = "a comment",
+                ["media"] = "a media name",
+                ["custom_field"] = "custom value"
+            }
+        };
+        var options = new CsvListExportOptions
+        {
+            Columns = ["Path", "Modified", "Description", "Disk", "custom_field"]
+        };
+
+        var lines = await ExportLinesAsync([record], options);
+
+        Assert.Equal(",,,,custom value", lines[1]);
     }
 
     [Fact]
