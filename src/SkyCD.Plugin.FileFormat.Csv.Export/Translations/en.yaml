@@ -6,5 +6,5 @@ exceptions:
           export:
             exceptions:
               csv_invalid_separator_exception: "Choose a single separator character other than a quotation mark or line break."
-              csv_unavailable_code_page_exception: "The selected code page is unavailable on this platform."
+              csv_unavailable_code_page_exception: "The selected code page {0} is unavailable on this platform."
               csv_unsupported_encoding_exception: "The selected encoding is unsupported for CSV export."

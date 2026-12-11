@@ -7,8 +7,8 @@ namespace SkyCD.Plugin.FileFormat.Csv.Export.Tests;
 public sealed class ExceptionCatalogTests
 {
     [Theory]
-    [InlineData("en", "Choose a single separator", "The selected code page", "The selected encoding")]
-    [InlineData("lt", "Pasirinkite vieną skirtuko", "Pasirinktas kodų puslapis", "Pasirinkta koduotė")]
+    [InlineData("en", "Choose a single separator", "The selected code page {0}", "The selected encoding")]
+    [InlineData("lt", "Pasirinkite vieną skirtuko", "Pasirinktas kodų puslapis {0}", "Pasirinkta koduotė")]
     public void ListExporterRegistersTranslations(string culture, string separator, string codePage, string encoding)
     {
         Assert.Single(typeof(CsvListExportPlugin).GetConstructors());
@@ -20,6 +20,15 @@ public sealed class ExceptionCatalogTests
         Assert.Contains($"{LeafKey(typeof(CsvInvalidSeparatorException))}: \"{separator}", yaml);
         Assert.Contains($"{LeafKey(typeof(CsvUnavailableCodePageException))}: \"{codePage}", yaml);
         Assert.Contains($"{LeafKey(typeof(CsvUnsupportedEncodingException))}: \"{encoding}", yaml);
+    }
+
+    [Fact]
+    public void OnlyTheNumericCodePageIsExposedAsAFormattingArgument()
+    {
+        var unavailable = new CsvUnavailableCodePageException(1252);
+        Assert.Equal(1252, Assert.IsType<int>(Assert.Single(ExceptionTranslationKey.GetArguments(unavailable))));
+        Assert.Empty(ExceptionTranslationKey.GetArguments(new CsvUnsupportedEncodingException("raw setting text")));
+        Assert.Empty(ExceptionTranslationKey.GetArguments(new CsvInvalidSeparatorException()));
     }
 
     private static string LeafKey(System.Type exceptionType)
