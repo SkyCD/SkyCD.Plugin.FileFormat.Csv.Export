@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using CsvHelper;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.Localization;
 using SkyCD.Text.Encodings;
 using SkyCD.Plugin.ExportFormatting;
 using SkyCD.Plugin.FileFormat.Csv.Export.Exceptions;
@@ -28,6 +29,17 @@ namespace SkyCD.Plugin.FileFormat.Csv.Export;
 /// </summary>
 public sealed class CsvListExportPlugin : IFileExporter
 {
+    public CsvListExportPlugin()
+    {
+    }
+
+    public CsvListExportPlugin(ITranslationRegistry registry)
+    {
+        ArgumentNullException.ThrowIfNull(registry);
+        registry.RegisterCatalog(new EmbeddedTranslationCatalog(typeof(CsvListExportPlugin).Assembly,
+            "SkyCD.Plugin.FileFormat.Csv.Export.Translations."));
+    }
+
     public static readonly IReadOnlyList<string> DefaultColumns =
         ["Name", "Path", "Kind", "SizeBytes", "Modified", "Description", "Disk"];
 
