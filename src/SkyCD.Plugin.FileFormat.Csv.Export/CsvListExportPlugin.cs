@@ -29,10 +29,6 @@ namespace SkyCD.Plugin.FileFormat.Csv.Export;
 /// </summary>
 public sealed class CsvListExportPlugin : IFileExporter
 {
-    public CsvListExportPlugin()
-    {
-    }
-
     public CsvListExportPlugin(ITranslationRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(registry);

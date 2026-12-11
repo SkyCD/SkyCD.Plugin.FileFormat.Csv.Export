@@ -11,7 +11,8 @@ public sealed class ExceptionCatalogTests
     [InlineData("lt", "Pasirinkite vieną skirtuko", "Pasirinktas kodų puslapis", "Pasirinkta koduotė")]
     public void ListExporterRegistersTranslations(string culture, string separator, string codePage, string encoding)
     {
-        var registry = new RecordingRegistry();
+        Assert.Single(typeof(CsvListExportPlugin).GetConstructors());
+        var registry = new RecordingTranslationRegistry();
         _ = new CsvListExportPlugin(registry);
 
         var catalog = Assert.IsType<EmbeddedTranslationCatalog>(registry.Catalog);
@@ -25,12 +26,5 @@ public sealed class ExceptionCatalogTests
     {
         var key = ExceptionTranslationKey.FromType(exceptionType);
         return key[(key.LastIndexOf('.') + 1)..];
-    }
-
-    private sealed class RecordingRegistry : ITranslationRegistry
-    {
-        public EmbeddedTranslationCatalog? Catalog { get; private set; }
-
-        public void RegisterCatalog(EmbeddedTranslationCatalog catalog) => Catalog = catalog;
     }
 }

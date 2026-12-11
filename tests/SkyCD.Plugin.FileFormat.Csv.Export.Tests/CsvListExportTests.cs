@@ -38,7 +38,7 @@ public sealed class CsvListExportTests : IDisposable
     private async Task<byte[]> ExportAsync(IEnumerable<CatalogRecord> records, CsvListExportOptions? options = null)
     {
         var path = Path.Combine(workspace.FullName, Guid.NewGuid().ToString("N") + ".csv");
-        var plugin = new CsvListExportPlugin();
+        var plugin = new CsvListExportPlugin(new RecordingTranslationRegistry());
         var length = options is null
             ? await plugin.WriteAsync(path, records.ToAsyncEnumerable())
             : await plugin.WriteAsync(path, records.ToAsyncEnumerable(), options);
@@ -56,7 +56,7 @@ public sealed class CsvListExportTests : IDisposable
     [Fact]
     public void SupportedFormatExposesOnlyTheExporterRole()
     {
-        var plugin = new CsvListExportPlugin();
+        var plugin = new CsvListExportPlugin(new RecordingTranslationRegistry());
         Assert.IsAssignableFrom<IFileExporter>(plugin);
         Assert.IsNotAssignableFrom<IFileReader>(plugin);
         Assert.Equal("skycd-csv-list", plugin.SupportedFormat.FormatId);
@@ -168,7 +168,7 @@ public sealed class CsvListExportTests : IDisposable
     public async Task InvalidOptionsDoNotCreateOutput(string encoding, char separator, string message)
     {
         var path = Path.Combine(workspace.FullName, "invalid.csv");
-        var exception = await Assert.ThrowsAnyAsync<CsvListExportException>(() => new CsvListExportPlugin().WriteAsync(
+        var exception = await Assert.ThrowsAnyAsync<CsvListExportException>(() => new CsvListExportPlugin(new RecordingTranslationRegistry()).WriteAsync(
             path, AsyncEnumerable.Empty<CatalogRecord>(),
             new CsvListExportOptions { EncodingName = encoding, Separator = separator }));
         Assert.Contains(message, exception.Message, StringComparison.OrdinalIgnoreCase);
@@ -213,7 +213,7 @@ public sealed class CsvListExportTests : IDisposable
         var cancelledPath = Path.Combine(workspace.FullName, "cancelled.csv");
         using var cancelled = new CancellationTokenSource();
         cancelled.Cancel();
-        await Assert.ThrowsAsync<OperationCanceledException>(() => new CsvListExportPlugin().WriteAsync(
+        await Assert.ThrowsAsync<OperationCanceledException>(() => new CsvListExportPlugin(new RecordingTranslationRegistry()).WriteAsync(
             cancelledPath, AsyncEnumerable.Empty<CatalogRecord>(),
             cancellationToken: cancelled.Token));
         Assert.False(File.Exists(cancelledPath));
