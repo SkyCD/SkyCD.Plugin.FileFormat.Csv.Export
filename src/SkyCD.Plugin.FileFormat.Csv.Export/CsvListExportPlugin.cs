@@ -256,7 +256,7 @@ public sealed class CsvListExportPlugin : IFileExporter
             "windows-1252" or "cp1252" or "1252" => ResolveCodePage(1252),
             "windows-1250" or "cp1250" or "1250" => ResolveCodePage(1250),
             "windows-1251" or "cp1251" or "1251" => ResolveCodePage(1251),
-            _ => throw new CsvListExportException($"Unsupported CSV encoding '{name}'.")
+            _ => throw new CsvUnsupportedEncodingException(name)
         };
     }
 
@@ -268,7 +268,7 @@ public sealed class CsvListExportPlugin : IFileExporter
         }
         catch (Exception exception) when (exception is ArgumentException or NotSupportedException)
         {
-            throw new CsvListExportException($"Code page {codePage} is not available on this platform.");
+            throw new CsvUnavailableCodePageException(codePage);
         }
     }
 
@@ -276,7 +276,7 @@ public sealed class CsvListExportPlugin : IFileExporter
     {
         if (separator is '"' or '\r' or '\n' or '\0')
         {
-            throw new CsvListExportException("Separator must be a single character other than a quote or line break.");
+            throw new CsvInvalidSeparatorException();
         }
     }
 }

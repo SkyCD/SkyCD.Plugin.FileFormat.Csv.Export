@@ -168,7 +168,7 @@ public sealed class CsvListExportTests : IDisposable
     public async Task InvalidOptionsDoNotCreateOutput(string encoding, char separator, string message)
     {
         var path = Path.Combine(workspace.FullName, "invalid.csv");
-        var exception = await Assert.ThrowsAsync<CsvListExportException>(() => new CsvListExportPlugin().WriteAsync(
+        var exception = await Assert.ThrowsAnyAsync<CsvListExportException>(() => new CsvListExportPlugin().WriteAsync(
             path, AsyncEnumerable.Empty<CatalogRecord>(),
             new CsvListExportOptions { EncodingName = encoding, Separator = separator }));
         Assert.Contains(message, exception.Message, StringComparison.OrdinalIgnoreCase);
