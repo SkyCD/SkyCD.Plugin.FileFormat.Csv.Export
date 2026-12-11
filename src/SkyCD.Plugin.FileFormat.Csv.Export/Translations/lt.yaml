@@ -1,0 +1,10 @@
+exceptions:
+  sky_cd:
+    plugin:
+      file_format:
+        csv:
+          export:
+            exceptions:
+              csv_invalid_separator_exception: "Pasirinkite vieną skirtuko simbolį. Nenaudokite kabučių arba eilutės lūžio."
+              csv_unavailable_code_page_exception: "Pasirinktas kodų puslapis šioje platformoje nepasiekiamas."
+              csv_unsupported_encoding_exception: "Pasirinkta koduotė nepalaikoma eksportuojant CSV."

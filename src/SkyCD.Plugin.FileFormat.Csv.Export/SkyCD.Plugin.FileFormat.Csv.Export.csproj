@@ -22,6 +22,7 @@
         <RepositoryUrl>https://github.com/SkyCD/SkyCD.Plugin.FileFormat.Csv.Export</RepositoryUrl>
     </PropertyGroup>
     <ItemGroup>
+        <EmbeddedResource Include="Translations/*.yaml" />
         <AssemblyMetadata Include="AuthorUrl" Value="https://sourceforge.net/projects/skycd/"/>
         <None Include="../../README.md;../../LICENSE" Pack="true" PackagePath="/" />
     </ItemGroup>
