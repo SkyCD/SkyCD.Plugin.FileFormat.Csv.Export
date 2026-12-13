@@ -12,9 +12,9 @@ using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Localization;
 using SkyCD.Text.Encodings;
-using SkyCD.Plugin.ExportFormatting;
 using SkyCD.Plugin.FileFormat.Csv.Export.Exceptions;
 using SkyCD.Plugin.FileFormat.Csv.Export.Models;
+using SkyCD.Text.Formatting;
 
 namespace SkyCD.Plugin.FileFormat.Csv.Export;
 
@@ -29,6 +29,13 @@ namespace SkyCD.Plugin.FileFormat.Csv.Export;
 /// </summary>
 public sealed class CsvListExportPlugin : IFileExporter
 {
+    private static readonly string[] TimestampFormats =
+    [
+        "o", "yyyy-MM-ddTHH:mm:ss.FFFFFFFK", "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd",
+        "yyyy/MM/dd HH:mm:ss", "yyyy/MM/dd", "MM/dd/yyyy HH:mm:ss", "MM/dd/yyyy",
+        "dd.MM.yyyy HH:mm:ss", "dd.MM.yyyy"
+    ];
+
     public CsvListExportPlugin(ITranslationRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(registry);
@@ -215,10 +222,10 @@ public sealed class CsvListExportPlugin : IFileExporter
         }
 
         var text = column.Equals("SizeBytes", StringComparison.OrdinalIgnoreCase)
-            ? ExportValueFormatting.FormatSize(value, null)
+            ? ExportValueFormatting.FormatNumber(value, null)
             : column.Equals("Modified", StringComparison.OrdinalIgnoreCase)
-                ? ExportValueFormatting.FormatTimestamp(value, null)
-                : ExportValueFormatting.ToDisplayText(value);
+                ? ExportValueFormatting.FormatTimestamp(value, null, TimestampFormats)
+                : ExportValueFormatting.ToInvariantText(value);
         if (text is null)
         {
             return null;
