@@ -1,3 +1,4 @@
+using SkyCD.SDK.Services;
 using SkyCD.SDK.Properties;
 using System;
 using System.Collections.Generic;
@@ -36,7 +37,7 @@ public sealed class CsvListExportPlugin : IFileExporter
         "dd.MM.yyyy HH:mm:ss", "dd.MM.yyyy"
     ];
 
-    public CsvListExportPlugin(ITranslationRegistry registry)
+    public CsvListExportPlugin(ITranslationService registry)
     {
         ArgumentNullException.ThrowIfNull(registry);
         registry.RegisterCatalog(new EmbeddedTranslationCatalog(typeof(CsvListExportPlugin).Assembly,
