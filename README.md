@@ -55,5 +55,3 @@ Code that embeds this plugin can customize the list export beyond the defaults. 
   dotnet build src/SkyCD.Plugin.FileFormat.Csv.Export/SkyCD.Plugin.FileFormat.Csv.Export.csproj -c Release
   dotnet test tests/SkyCD.Plugin.FileFormat.Csv.Export.Tests/SkyCD.Plugin.FileFormat.Csv.Export.Tests.csproj -c Release
   ```
-
-The plugin is licensed under the MIT license; see [LICENSE](LICENSE).
