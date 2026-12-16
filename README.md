@@ -6,7 +6,7 @@
 
 # CSV Catalog and List Export
 
-This plugin adds two export formats that save your SkyCD catalog as CSV files. CSV (Comma-Separated Values) is a plain-text format where each line holds one record and its fields are separated by commas, so the exported files open directly in spreadsheet applications such as [Excel](https://www.microsoft.com/en-us/microsoft-365/excel) and in any text editor. One format writes the whole catalog hierarchy as flat rows; the other writes the list you are currently looking at in SkyCD. Values that spreadsheets would treat as formulas are written as plain text, so the files open safely.
+This plugin adds two export formats that save your SkyCD catalog as CSV files. CSV (Comma-Separated Values) is a plain-text format where each line holds one record and its fields are separated by commas, so the exported files open directly in spreadsheet applications such as [Excel](https://www.microsoft.com/en-us/microsoft-365/excel) and in any text editor. One format writes the whole catalog hierarchy as flat rows; the other writes a flat list of every entry in the open catalog. Values that spreadsheets would treat as formulas are written as plain text, so the files open safely.
 
 ## Installation
 
@@ -31,7 +31,7 @@ This plugin adds two export formats that save your SkyCD catalog as CSV files. C
 The two formats write different views of the same data:
 
 - **Catalog CSV export** (`skycd-csv`): every catalog entry becomes one row with the fixed columns `NodeId`, `ParentId`, `Kind` (`folder` or `file`), `Name` and `SizeBytes`. The folder hierarchy is preserved through the `ParentId` references, so the file acts as a flat export of the entire catalog.
-- **Catalog List CSV export** (`skycd-csv-list`): one row per entry in the list currently displayed in SkyCD. The default columns are `Name`, `Path`, `Kind`, `SizeBytes`, `Modified`, `Description` and `Disk`. Sizes are written without thousands separators and timestamps as ISO-8601 dates. Empty fields are written as empty cells, and a literal empty text value is quoted so it stays distinguishable from a missing one.
+- **Catalog List CSV export** (`skycd-csv-list`): one row per entry in the open catalog. The default columns are `Name`, `Path`, `Kind`, `SizeBytes`, `Modified`, `Description` and `Disk`. Sizes are written without thousands separators and timestamps as ISO-8601 dates. Empty fields are written as empty cells, and a literal empty text value is quoted so it stays distinguishable from a missing one.
 
 Spreadsheet programs run cell content that starts with `=`, `+`, `-` or `@` as a formula. The export prefixes such values with an apostrophe, which makes them open as plain text and avoids unintended formula execution.
 
