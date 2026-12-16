@@ -1,44 +1,59 @@
-# SkyCD.Plugin.FileFormat.Csv.Export
+[![License](https://img.shields.io/github/license/SkyCD/SkyCD.Plugin.FileFormat.Csv.Export?style=flat-square)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/SkyCD/SkyCD.Plugin.FileFormat.Csv.Export?style=flat-square)](https://github.com/SkyCD/SkyCD.Plugin.FileFormat.Csv.Export/releases)
+[![Build status](https://img.shields.io/github/actions/workflow/status/SkyCD/SkyCD.Plugin.FileFormat.Csv.Export/plugin-tests.yml?branch=main&style=flat-square)](https://github.com/SkyCD/SkyCD.Plugin.FileFormat.Csv.Export/actions/workflows/plugin-tests.yml?branch=main)
+[![Downloads](https://img.shields.io/github/downloads/SkyCD/SkyCD.Plugin.FileFormat.Csv.Export/total?style=flat-square)](https://github.com/SkyCD/SkyCD.Plugin.FileFormat.Csv.Export/releases)
+[![SkyCD v3.0+](https://img.shields.io/badge/SkyCD-v3.0%2B-blue?style=flat-square)](https://github.com/SkyCD/SkyCD/releases)
 
-Adds two export-only CSV formats to SkyCD 3.0: **Catalog CSV** (`skycd-csv`) writes the catalog
-hierarchy as flat rows, and **Catalog List CSV** (`skycd-csv-list`) writes the current list with
-selectable columns, separator, encoding and header options. Spreadsheet-formula values are
-neutralized unless raw mode is requested.
+# CSV Catalog and List Export
 
-Install **CSV Catalog and List Export** from **Options → Plugins → Browse** and restart SkyCD.
+This plugin adds two export formats that save your SkyCD catalog as CSV files. CSV (Comma-Separated Values) is a plain-text format where each line holds one record and its fields are separated by commas, so the exported files open directly in spreadsheet applications such as [Excel](https://www.microsoft.com/en-us/microsoft-365/excel) and in any text editor. One format writes the whole catalog hierarchy as flat rows; the other writes a flat list of every entry in the open catalog. Values that spreadsheets would treat as formulas are written as plain text, so the files open safely.
 
-To build, install the .NET 10 SDK and configure the SkyCD GitHub Packages source with a
-credential that has `read:packages` access.
+## Installation
 
-The project and its assets live under `src/SkyCD.Plugin.FileFormat.Csv.Export/`.
+### From the SkyCD marketplace (recommended)
 
-```sh
-dotnet restore src/SkyCD.Plugin.FileFormat.Csv.Export/SkyCD.Plugin.FileFormat.Csv.Export.csproj --locked-mode
-dotnet pack src/SkyCD.Plugin.FileFormat.Csv.Export/SkyCD.Plugin.FileFormat.Csv.Export.csproj -c Release --no-restore
-```
+1. Open SkyCD and go to **Options → Plugins**.
+2. Search for "CSV Catalog and List Export" in the marketplace and choose **Install**.
+3. SkyCD activates the plugin; restart is not required.
 
-## Standalone tests
+### Manual installation
 
-~~~sh
-dotnet test tests/SkyCD.Plugin.FileFormat.Csv.Export.Tests/SkyCD.Plugin.FileFormat.Csv.Export.Tests.csproj -c Release
-~~~
+1. Download the latest `SkyCD.Plugin.FileFormat.Csv.Export.<version>.nupkg` from the [releases page](https://github.com/SkyCD/SkyCD.Plugin.FileFormat.Csv.Export/releases).
+2. A `.nupkg` file is a ZIP archive: extract it and copy the plugin files into a new folder under your SkyCD plugin folder (set under **Options → Plugins → Plugin folder**).
+3. In **Options → Plugins**, rescan the plugin folder if SkyCD does not pick the plugin up.
 
-## Host integration tests
+## Usage
 
-The **SkyCD host integration** workflow runs on pull requests and can also be started from the
-Actions tab. It builds this checkout and runs the corresponding SkyCD host tests.
+1. Open SkyCD and load a catalog.
+2. Choose **File → Export...**.
+3. In the save dialog, pick one of the two CSV file types and choose a location, for example `my-collection.csv`. The file is written there, and SkyCD remembers the format you used last.
 
-To run locally, check out SkyCD beside this repository. From this repository:
+The two formats write different views of the same data:
 
-```sh
-pwsh -File ../SkyCD/tools/scripts/ci/test-standalone-plugin.ps1 -PluginProject src/SkyCD.Plugin.FileFormat.Csv.Export/SkyCD.Plugin.FileFormat.Csv.Export.csproj
-```
+- **Catalog CSV export** (`skycd-csv`): every catalog entry becomes one row with the fixed columns `NodeId`, `ParentId`, `Kind` (`folder` or `file`), `Name` and `SizeBytes`. The folder hierarchy is preserved through the `ParentId` references, so the file acts as a flat export of the entire catalog.
+- **Catalog List CSV export** (`skycd-csv-list`): one row per entry in the open catalog. The default columns are `Name`, `Path`, `Kind`, `SizeBytes`, `Modified`, `Description` and `Disk`. Sizes are written without thousands separators and timestamps as ISO-8601 dates. Empty fields are written as empty cells, and a literal empty text value is quoted so it stays distinguishable from a missing one.
 
-## Releases
+Spreadsheet programs run cell content that starts with `=`, `+`, `-` or `@` as a formula. The export prefixes such values with an apostrophe, which makes them open as plain text and avoids unintended formula execution.
 
-After a version bump merges, tag the commit with the package version prefixed by `v`. GitHub
-Actions builds the package, publishes it to GitHub Packages, and attaches it to the GitHub
-Release. The Pages workflow regenerates the marketplace manifest and the NuGet registration feed
-from published releases.
+## API
 
-[Marketplace manifest](https://skycd.github.io/SkyCD.Plugin.FileFormat.Csv.Export/plugins.json) · [NuGet service index](https://skycd.github.io/SkyCD.Plugin.FileFormat.Csv.Export/index.json)
+Code that embeds this plugin can customize the list export beyond the defaults. `CsvListExportPlugin` accepts a `CsvListExportOptions` record:
+
+- `Columns`: the columns to write, in order. Defaults to `Name`, `Path`, `Kind`, `SizeBytes`, `Modified`, `Description`, `Disk`.
+- `Separator`: a single character, comma by default; semicolon and tab are supported.
+- `EncodingName`: `utf-8` (with byte order mark, default), `utf-8-nobom`, or a Windows code page such as `windows-1252`.
+- `IncludeHeader`: whether the first line holds the column names. Default `true`.
+- `AllowFormulas`: write formula-looking values exactly as stored instead of prefixing them with an apostrophe. Default `false`.
+
+## Contributing
+
+- Report bugs and request features through [GitHub Issues](https://github.com/SkyCD/SkyCD.Plugin.FileFormat.Csv.Export/issues).
+- To add a feature or fix a bug, fork the repository and open a pull request against `main`.
+- Development setup: the current .NET SDK and access to the SkyCD GitHub Packages feed. This repository builds from published packages only, so no SkyCD host checkout is needed.
+- Build and test:
+  ```sh
+  dotnet build src/SkyCD.Plugin.FileFormat.Csv.Export/SkyCD.Plugin.FileFormat.Csv.Export.csproj -c Release
+  dotnet test tests/SkyCD.Plugin.FileFormat.Csv.Export.Tests/SkyCD.Plugin.FileFormat.Csv.Export.Tests.csproj -c Release
+  ```
+
+The plugin is licensed under the MIT license; see [LICENSE](LICENSE).
