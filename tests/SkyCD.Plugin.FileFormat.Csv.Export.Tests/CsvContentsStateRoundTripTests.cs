@@ -1,3 +1,4 @@
+using SkyCD.Testing;
 using System;
 using System.IO;
 using System.Linq;
@@ -24,7 +25,7 @@ public sealed class CsvContentsStateRoundTripTests
             ];
             var destination = Path.Combine(workspace.FullName, "catalog.csv");
             var plugin = new CsvCatalogPlugin();
-            var loss = await plugin.AssessDataLossAsync("catalog.csv", records.ToAsyncEnumerable());
+            var loss = await plugin.AssessDataLossAsync("catalog.csv", new InMemoryCatalogRepository(records));
             var warning = Assert.Single(loss, item => item.Category == FileFormatDataLossCategories.Entries &&
                 item.Name == FileFormatDataLossFields.ContentsState);
             Assert.Equal(2, warning.AffectedCount);
@@ -32,7 +33,7 @@ public sealed class CsvContentsStateRoundTripTests
             Assert.Contains("Partial disc", warning.Sample);
             Assert.DoesNotContain("Complete disc", warning.Sample);
 
-            await plugin.WriteAsync(destination, records.ToAsyncEnumerable());
+            await plugin.WriteAsync(destination, new InMemoryCatalogRepository(records));
 
             var lines = await File.ReadAllLinesAsync(destination);
             Assert.Equal("NodeId,ParentId,Kind,Name,SizeBytes", lines[0]);
