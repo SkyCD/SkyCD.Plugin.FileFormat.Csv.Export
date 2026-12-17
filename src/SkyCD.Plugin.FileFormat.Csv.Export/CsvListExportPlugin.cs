@@ -62,9 +62,10 @@ public sealed class CsvListExportPlugin : IFileExporter
             CanWrite: true);
 
     public async Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
-        IAsyncEnumerable<CatalogRecord> records,
+        ICatalogReadRepository catalog,
         CancellationToken cancellationToken = default)
     {
+        var records = catalog.ReadDocumentsAsync(cancellationToken);
         var entries = await records.Select(ToLossEntry).ToArrayAsync(cancellationToken);
         var request = new FileFormatDataLossRequest(SupportedFormat.FormatId, fileName, entries, [], "en");
         var items = FileFormatDataLossAssessmentBuilder.AssessEntries(request,
@@ -76,15 +77,16 @@ public sealed class CsvListExportPlugin : IFileExporter
         new(record.Id, record.ParentId, record.Name, record.Kind.ToString(), record.Size, record.Status,
             record.Properties.ToDictionary(static pair => pair.Key, static _ => (string?)null));
 
-    public Task<long> WriteAsync(string destinationPath, IAsyncEnumerable<CatalogRecord> records,
+    public Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
         IReadOnlyDictionary<string, object?>? metadata = null, CancellationToken cancellationToken = default) =>
-        WriteAsync(destinationPath, records, new CsvListExportOptions(), cancellationToken);
+        WriteAsync(destinationPath, catalog, new CsvListExportOptions(), cancellationToken);
 
     /// <summary>Writes the record stream using the selected list export settings.</summary>
-    public async Task<long> WriteAsync(string destinationPath, IAsyncEnumerable<CatalogRecord> records,
+    public async Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
         CsvListExportOptions export,
         CancellationToken cancellationToken = default)
     {
+        var records = catalog.ReadDocumentsAsync(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         var encoding = ResolveEncoding(export.EncodingName);
         ValidateSeparator(export.Separator);

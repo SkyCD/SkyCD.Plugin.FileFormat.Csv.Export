@@ -1,3 +1,4 @@
+using SkyCD.Testing;
 using System;
 using System.IO;
 using System.Linq;
@@ -38,7 +39,7 @@ public sealed class CsvCatalogPluginTests : IDisposable
         ];
         IFileExporter plugin = new CsvCatalogPlugin();
 
-        var bytesWritten = await plugin.WriteAsync(path, records.ToAsyncEnumerable());
+        var bytesWritten = await plugin.WriteAsync(path, new InMemoryCatalogRepository(records));
 
         await using var target = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None);
         Assert.Equal(target.Length, bytesWritten);
@@ -57,7 +58,7 @@ public sealed class CsvCatalogPluginTests : IDisposable
         var path = Path.Combine(workspace.FullName, "catalog.csv");
         await File.WriteAllTextAsync(path, "existing");
 
-        await Assert.ThrowsAsync<IOException>(() => new CsvCatalogPlugin().WriteAsync(path, AsyncEnumerable.Empty<CatalogRecord>()));
+        await Assert.ThrowsAsync<IOException>(() => new CsvCatalogPlugin().WriteAsync(path, new InMemoryCatalogRepository()));
 
         Assert.Equal("existing", await File.ReadAllTextAsync(path));
     }

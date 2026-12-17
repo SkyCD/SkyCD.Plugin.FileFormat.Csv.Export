@@ -1,3 +1,4 @@
+using SkyCD.Testing;
 using SkyCD.SDK.Properties;
 using System;
 using System.Collections.Generic;
@@ -40,8 +41,8 @@ public sealed class CsvListExportTests : IDisposable
         var path = Path.Combine(workspace.FullName, Guid.NewGuid().ToString("N") + ".csv");
         var plugin = new CsvListExportPlugin(new RecordingTranslationService());
         var length = options is null
-            ? await plugin.WriteAsync(path, records.ToAsyncEnumerable())
-            : await plugin.WriteAsync(path, records.ToAsyncEnumerable(), options);
+            ? await plugin.WriteAsync(path, new InMemoryCatalogRepository(records))
+            : await plugin.WriteAsync(path, new InMemoryCatalogRepository(records), options);
         var bytes = await File.ReadAllBytesAsync(path);
         Assert.Equal(bytes.LongLength, length);
         return bytes;
@@ -169,7 +170,7 @@ public sealed class CsvListExportTests : IDisposable
     {
         var path = Path.Combine(workspace.FullName, "invalid.csv");
         var exception = await Assert.ThrowsAnyAsync<CsvListExportException>(() => new CsvListExportPlugin(new RecordingTranslationService()).WriteAsync(
-            path, AsyncEnumerable.Empty<CatalogRecord>(),
+            path, new InMemoryCatalogRepository(),
             new CsvListExportOptions { EncodingName = encoding, Separator = separator }));
         Assert.Contains(message, exception.Message, StringComparison.OrdinalIgnoreCase);
         Assert.False(File.Exists(path));
@@ -214,7 +215,7 @@ public sealed class CsvListExportTests : IDisposable
         using var cancelled = new CancellationTokenSource();
         cancelled.Cancel();
         await Assert.ThrowsAsync<OperationCanceledException>(() => new CsvListExportPlugin(new RecordingTranslationService()).WriteAsync(
-            cancelledPath, AsyncEnumerable.Empty<CatalogRecord>(),
+            cancelledPath, new InMemoryCatalogRepository(),
             cancellationToken: cancelled.Token));
         Assert.False(File.Exists(cancelledPath));
     }
