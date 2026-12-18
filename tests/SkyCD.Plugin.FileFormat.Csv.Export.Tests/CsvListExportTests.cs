@@ -28,7 +28,7 @@ public sealed class CsvListExportTests : IDisposable
         {
             Path = path,
             Size = size,
-            Properties = new Dictionary<string, object?>
+            Properties = new SkyCD.SDK.Properties.PropertiesCollection
             {
                 [KnownPropertyKeys.LastWriteTime] = modified,
                 [KnownPropertyKeys.Description] = description,
@@ -123,7 +123,7 @@ public sealed class CsvListExportTests : IDisposable
     {
         var record = Row("track", null, 0) with
         {
-            Properties = new Dictionary<string, object?>
+            Properties = new SkyCD.SDK.Properties.PropertiesCollection
             {
                 ["Path"] = "/wrong-path",
                 ["fullpath"] = "/wrong-full-path",
