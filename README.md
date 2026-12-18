@@ -45,6 +45,12 @@ Code that embeds this plugin can customize the list export beyond the defaults. 
 - `IncludeHeader`: whether the first line holds the column names. Default `true`.
 - `AllowFormulas`: write formula-looking values exactly as stored instead of prefixing them with an apostrophe. Default `false`.
 
+## License
+
+[MIT](LICENSE). Bundled dependencies retain their own licenses:
+
+- [CsvHelper](third-party-licenses/CsvHelper) (MS-PL OR Apache-2.0)
+
 ## Contributing
 
 - Report bugs and request features through [GitHub Issues](https://github.com/SkyCD/SkyCD.Plugin.FileFormat.Csv.Export/issues).
