@@ -33,7 +33,7 @@ The two formats write different views of the same data:
 - **Catalog CSV export** (`skycd-csv`): every catalog entry becomes one row with the fixed columns `NodeId`, `ParentId`, `Kind` (`folder` or `file`), `Name` and `SizeBytes`. The folder hierarchy is preserved through the `ParentId` references, so the file acts as a flat export of the entire catalog.
 - **Catalog List CSV export** (`skycd-csv-list`): one row per entry in the open catalog. The default columns are `Name`, `Path`, `Kind`, `SizeBytes`, `Modified`, `Description` and `Disk`. Sizes are written without thousands separators and timestamps as ISO-8601 dates. Empty fields are written as empty cells, and a literal empty text value is quoted so it stays distinguishable from a missing one.
 
-Spreadsheet programs run cell content that starts with `=`, `+`, `-` or `@` as a formula. The export prefixes such values with an apostrophe, which makes them open as plain text and avoids unintended formula execution.
+Spreadsheet programs run cell content that starts with an equals sign, plus, minus or at sign as a formula. The export prefixes such values with an apostrophe, which makes them open as plain text and avoids unintended formula execution.
 
 ## API
 
