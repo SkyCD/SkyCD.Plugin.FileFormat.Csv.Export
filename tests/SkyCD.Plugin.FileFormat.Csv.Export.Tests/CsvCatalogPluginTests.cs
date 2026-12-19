@@ -1,4 +1,5 @@
 using SkyCD.Testing;
+using SkyCD.SDK.Models;
 using System;
 using System.IO;
 using System.Linq;
@@ -32,10 +33,10 @@ public sealed class CsvCatalogPluginTests : IDisposable
     public async Task WritesOrderedTypedRecordsWithCsvQuotingAndNoBom()
     {
         var path = Path.Combine(workspace.FullName, "catalog.csv");
-        CatalogRecord[] records =
+        CatalogItem[] records =
         [
-            new("folder", "A, B", CatalogRecordKind.Folder),
-            new("file", "quoted \"name\"\nnext line", CatalogRecordKind.File) { ParentId = "folder", Size = 5000000000 }
+            new("folder", "A, B", CatalogItemKind.Folder),
+            new("file", "quoted \"name\"\nnext line", CatalogItemKind.File) { ParentId = "folder", Size = 5000000000 }
         ];
         IFileExporter plugin = new CsvCatalogPlugin();
 

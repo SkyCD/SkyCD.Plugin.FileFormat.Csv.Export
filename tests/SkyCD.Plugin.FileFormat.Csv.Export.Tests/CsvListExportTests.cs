@@ -1,4 +1,5 @@
 using SkyCD.Testing;
+using SkyCD.SDK.Models;
 using SkyCD.SDK.Properties;
 using System;
 using System.Collections.Generic;
@@ -22,9 +23,9 @@ public sealed class CsvListExportTests : IDisposable
 
     public void Dispose() => workspace.Delete(recursive: true);
 
-    private static CatalogRecord Row(string name, string? path, long size, object? modified = null,
+    private static CatalogItem Row(string name, string? path, long size, object? modified = null,
         string? description = null, string? disk = null) =>
-        new(name, name, CatalogRecordKind.File)
+        new(name, name, CatalogItemKind.File)
         {
             Path = path,
             Size = size,
@@ -36,7 +37,7 @@ public sealed class CsvListExportTests : IDisposable
             }
         };
 
-    private async Task<byte[]> ExportAsync(IEnumerable<CatalogRecord> records, CsvListExportOptions? options = null)
+    private async Task<byte[]> ExportAsync(IEnumerable<CatalogItem> records, CsvListExportOptions? options = null)
     {
         var path = Path.Combine(workspace.FullName, Guid.NewGuid().ToString("N") + ".csv");
         var plugin = new CsvListExportPlugin(new RecordingTranslationService());
@@ -48,7 +49,7 @@ public sealed class CsvListExportTests : IDisposable
         return bytes;
     }
 
-    private async Task<string[]> ExportLinesAsync(IEnumerable<CatalogRecord> records, CsvListExportOptions? options = null)
+    private async Task<string[]> ExportLinesAsync(IEnumerable<CatalogItem> records, CsvListExportOptions? options = null)
     {
         var bytes = await ExportAsync(records, options);
         return Encoding.UTF8.GetString(bytes).TrimStart('\uFEFF').Split("\r\n", StringSplitOptions.None);
@@ -103,7 +104,7 @@ public sealed class CsvListExportTests : IDisposable
     [Fact]
     public async Task FormulaValuesAreNeutralizedUnlessRawModeIsSelected()
     {
-        CatalogRecord[] records = [Row("=2+2", null, 1), Row("@SUM(A1)", null, 1), Row("-5", null, 1)];
+        CatalogItem[] records = [Row("=2+2", null, 1), Row("@SUM(A1)", null, 1), Row("-5", null, 1)];
         var options = new CsvListExportOptions { Columns = ["Name"] };
         Assert.Equal(["Name", "'=2+2", "'@SUM(A1)", "'-5", ""], await ExportLinesAsync(records, options));
         Assert.Equal(["Name", "=2+2", "@SUM(A1)", "-5", ""],
@@ -146,7 +147,7 @@ public sealed class CsvListExportTests : IDisposable
     [Fact]
     public async Task SelectedEncodingsPreserveTheirPreambleAndLegacyBytes()
     {
-        CatalogRecord[] records = [Row("café.txt", null, 1)];
+        CatalogItem[] records = [Row("café.txt", null, 1)];
         var noBom = await ExportAsync(records, new CsvListExportOptions { EncodingName = "utf-8-nobom" });
         Assert.False(noBom.AsSpan().StartsWith(new byte[] { 0xEF, 0xBB, 0xBF }));
         var latin = await ExportAsync(records, new CsvListExportOptions { EncodingName = "windows-1252" });

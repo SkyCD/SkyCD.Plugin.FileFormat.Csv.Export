@@ -1,4 +1,5 @@
 using SkyCD.SDK.Services;
+using SkyCD.SDK.Models;
 using SkyCD.SDK.Properties;
 using System;
 using System.Collections.Generic;
@@ -62,10 +63,10 @@ public sealed class CsvListExportPlugin : IFileExporter
             CanWrite: true);
 
     public async Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
-        ICatalogReadRepository catalog,
+        ICatalog catalog,
         CancellationToken cancellationToken = default)
     {
-        var records = catalog.ReadDocumentsAsync(cancellationToken);
+        var records = catalog.Items.GetAll(cancellationToken);
         var entries = await records.Select(ToLossEntry).ToArrayAsync(cancellationToken);
         var request = new FileFormatDataLossRequest(SupportedFormat.FormatId, fileName, entries, [], "en");
         var items = FileFormatDataLossAssessmentBuilder.AssessEntries(request,
@@ -73,20 +74,20 @@ public sealed class CsvListExportPlugin : IFileExporter
         return items;
     }
 
-    private static FileFormatDataLossEntry ToLossEntry(CatalogRecord record) =>
+    private static FileFormatDataLossEntry ToLossEntry(CatalogItem record) =>
         new(record.Id, record.ParentId, record.Name, record.Kind.ToString(), record.Size, record.Status,
             record.Properties.ToDictionary(static pair => pair.Key, static _ => (string?)null));
 
-    public Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
-        IReadOnlyDictionary<string, object?>? metadata = null, CancellationToken cancellationToken = default) =>
+    public Task<long> WriteAsync(string destinationPath, ICatalog catalog,
+        CancellationToken cancellationToken = default) =>
         WriteAsync(destinationPath, catalog, new CsvListExportOptions(), cancellationToken);
 
     /// <summary>Writes the record stream using the selected list export settings.</summary>
-    public async Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
+    public async Task<long> WriteAsync(string destinationPath, ICatalog catalog,
         CsvListExportOptions export,
         CancellationToken cancellationToken = default)
     {
-        var records = catalog.ReadDocumentsAsync(cancellationToken);
+        var records = catalog.Items.GetAll(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         var encoding = ResolveEncoding(export.EncodingName);
         ValidateSeparator(export.Separator);
@@ -139,7 +140,7 @@ public sealed class CsvListExportPlugin : IFileExporter
         return bytesWritten;
     }
 
-    private static object? ResolveValue(CatalogRecord record, string column)
+    private static object? ResolveValue(CatalogItem record, string column)
     {
         var normalized = column.ToLowerInvariant();
         switch (normalized)

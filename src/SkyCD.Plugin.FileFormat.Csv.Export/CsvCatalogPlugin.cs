@@ -1,4 +1,5 @@
 using SkyCD.SDK.Services;
+using SkyCD.SDK.Models;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -25,16 +26,16 @@ public sealed class CsvCatalogPlugin : IFileExporter
             CanWrite: true);
 
     public async Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
-        ICatalogReadRepository catalog,
+        ICatalog catalog,
         CancellationToken cancellationToken = default)
     {
-        var records = catalog.ReadDocumentsAsync(cancellationToken);
+        var records = catalog.Items.GetAll(cancellationToken);
         var entries = await records.Select(ToLossEntry).ToArrayAsync(cancellationToken);
         var request = new FileFormatDataLossRequest(SupportedFormat.FormatId, fileName, entries, [], "en");
         var items = FileFormatDataLossAssessmentBuilder.AssessEntries(request,
             FileFormatEntryFieldSupport.Id | FileFormatEntryFieldSupport.ParentId |
             FileFormatEntryFieldSupport.Kind | FileFormatEntryFieldSupport.Size);
-        var affected = entries.Where(static entry => entry.ContentsState != nameof(CatalogRecordContentsState.Known))
+        var affected = entries.Where(static entry => entry.ContentsState != nameof(CatalogItemContentsState.Known))
             .ToArray();
         if (affected.Length == 0)
         {
@@ -50,17 +51,17 @@ public sealed class CsvCatalogPlugin : IFileExporter
         ];
     }
 
-    private static FileFormatDataLossEntry ToLossEntry(CatalogRecord record) =>
+    private static FileFormatDataLossEntry ToLossEntry(CatalogItem record) =>
         new(record.Id, record.ParentId, record.Name, record.Kind.ToString(), record.Size, record.Status,
             record.Properties.ToDictionary(static pair => pair.Key, static _ => (string?)null))
         {
             ContentsState = record.ContentsState.ToString()
         };
 
-    public async Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
-        IReadOnlyDictionary<string, object?>? metadata = null, CancellationToken cancellationToken = default)
+    public async Task<long> WriteAsync(string destinationPath, ICatalog catalog,
+        CancellationToken cancellationToken = default)
     {
-        var records = catalog.ReadDocumentsAsync(cancellationToken);
+        var records = catalog.Items.GetAll(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         long bytesWritten;
         await using (var output = new FileStream(destinationPath, FileMode.CreateNew, FileAccess.Write,
