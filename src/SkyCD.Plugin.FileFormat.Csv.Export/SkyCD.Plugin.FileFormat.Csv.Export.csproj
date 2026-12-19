@@ -14,7 +14,7 @@
         <Nullable>enable</Nullable>
         <Company>SkyCD</Company>
         <Authors>SkyCD</Authors>
-        <AssemblyTitle>SkyCD CSV Export</AssemblyTitle>
+        <AssemblyTitle>CSV Catalog and List Export</AssemblyTitle>
         <Description>Exports SkyCD CSV catalogs and the current list as CSV.</Description>
         <Version>0.1.6</Version>
         <PackageReadmeFile>README.md</PackageReadmeFile>
