@@ -1,4 +1,5 @@
 using SkyCD.Testing;
+using SkyCD.SDK.Models;
 using System;
 using System.IO;
 using System.Linq;
@@ -17,11 +18,11 @@ public sealed class CsvContentsStateRoundTripTests
         var workspace = Directory.CreateTempSubdirectory("skycd-csv-scan-state-");
         try
         {
-            CatalogRecord[] records =
+            CatalogItem[] records =
             [
-                new("complete", "Complete disc", CatalogRecordKind.Media),
-                new("unscanned", "Unscanned disc", CatalogRecordKind.Media) { ContentsState = CatalogRecordContentsState.NotScanned },
-                new("partial", "Partial disc", CatalogRecordKind.Media) { ContentsState = CatalogRecordContentsState.Incomplete }
+                new("complete", "Complete disc", CatalogItemKind.Media),
+                new("unscanned", "Unscanned disc", CatalogItemKind.Media) { ContentsState = CatalogItemContentsState.NotScanned },
+                new("partial", "Partial disc", CatalogItemKind.Media) { ContentsState = CatalogItemContentsState.Incomplete }
             ];
             var destination = Path.Combine(workspace.FullName, "catalog.csv");
             var plugin = new CsvCatalogPlugin();
