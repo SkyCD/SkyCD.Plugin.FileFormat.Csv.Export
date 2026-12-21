@@ -1,5 +1,6 @@
-using SkyCD.SDK.Services;
-using SkyCD.SDK.Models;
+
+using SkyCD.SDK.Database.Catalog;
+using SkyCD.SDK.Database.Catalog.Items;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -8,12 +9,14 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.FileFormats;
+
+using SkyCD.SDK.FileFormats;
+using SkyCD.SDK.FileFormats.DataLoss;
+using SkyCD.SDK.FileFormats.Writing;
 
 namespace SkyCD.Plugin.FileFormat.Csv.Export;
 
-public sealed class CsvCatalogPlugin : IFileExporter
+public sealed class CsvCatalogPlugin : IFileExporterCapability
 {
     private static readonly string[] HeaderColumns = ["NodeId", "ParentId", "Kind", "Name", "SizeBytes"];
     public FileFormatDescriptor SupportedFormat =>
@@ -25,38 +28,22 @@ public sealed class CsvCatalogPlugin : IFileExporter
             CanRead: false,
             CanWrite: true);
 
-    public async Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
+    public async Task<FileFormatDataLossCollection> AssessDataLossAsync(string fileName,
         ICatalog catalog,
         CancellationToken cancellationToken = default)
     {
-        var records = catalog.Items.GetAll(cancellationToken);
-        var entries = await records.Select(ToLossEntry).ToArrayAsync(cancellationToken);
-        var request = new FileFormatDataLossRequest(SupportedFormat.FormatId, fileName, entries, [], "en");
-        var items = FileFormatDataLossAssessmentBuilder.AssessEntries(request,
-            FileFormatEntryFieldSupport.Id | FileFormatEntryFieldSupport.ParentId |
-            FileFormatEntryFieldSupport.Kind | FileFormatEntryFieldSupport.Size);
-        var affected = entries.Where(static entry => entry.ContentsState != nameof(CatalogItemContentsState.Known))
-            .ToArray();
-        if (affected.Length == 0)
+        var loss = new FileFormatDataLossCollection();
+        loss.Add(FileFormatDataLossCategories.CatalogMetadata, catalog.Properties.Count);
+        await foreach (var record in catalog.Items.GetAll(cancellationToken).WithCancellation(cancellationToken))
         {
-            return items;
+            if (!string.IsNullOrWhiteSpace(record.Status)) loss.Add(FileFormatDataLossCategories.EntryStatuses);
+            if (record.Properties.Count > 0) loss.Add(FileFormatDataLossCategories.EntryProperties, record.Properties.Count);
+            if (record.ContentsState != CatalogItemContentsState.Known) loss.Add(FileFormatDataLossCategories.EntryContentsStates);
         }
 
-        var sample = string.Join(", ", affected.Select(static entry => entry.Name)
-            .Where(static name => !string.IsNullOrWhiteSpace(name)).Take(3));
-        return [
-            .. items,
-            new(FileFormatDataLossCategories.Entries, FileFormatDataLossFields.ContentsState,
-                affected.Length, sample.Length == 0 ? null : sample)
-        ];
+        return loss;
     }
 
-    private static FileFormatDataLossEntry ToLossEntry(CatalogItem record) =>
-        new(record.Id, record.ParentId, record.Name, record.Kind.ToString(), record.Size, record.Status,
-            record.Properties.ToDictionary(static pair => pair.Key, static _ => (string?)null))
-        {
-            ContentsState = record.ContentsState.ToString()
-        };
 
     public async Task<long> WriteAsync(string destinationPath, ICatalog catalog,
         CancellationToken cancellationToken = default)

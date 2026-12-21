@@ -1,6 +1,6 @@
 using SkyCD.Testing;
-using SkyCD.SDK.Models;
-using SkyCD.SDK.Properties;
+using SkyCD.SDK.Database.Catalog.Items;
+using SkyCD.SDK.Database.Catalog.Properties;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -11,8 +11,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.FileFormat.Csv.Export.Exceptions;
 using SkyCD.Plugin.FileFormat.Csv.Export.Models;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.FileFormats;
+
+using SkyCD.SDK.FileFormats.Reading;
+using SkyCD.SDK.FileFormats.Writing;
 using Xunit;
 
 namespace SkyCD.Plugin.FileFormat.Csv.Export.Tests;
@@ -29,7 +30,7 @@ public sealed class CsvListExportTests : IDisposable
         {
             Path = path,
             Size = size,
-            Properties = new SkyCD.SDK.Properties.PropertiesCollection
+            Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection
             {
                 [KnownPropertyKeys.LastWriteTime] = modified,
                 [KnownPropertyKeys.Description] = description,
@@ -59,8 +60,8 @@ public sealed class CsvListExportTests : IDisposable
     public void SupportedFormatExposesOnlyTheExporterRole()
     {
         var plugin = new CsvListExportPlugin(new RecordingTranslationService());
-        Assert.IsAssignableFrom<IFileExporter>(plugin);
-        Assert.IsNotAssignableFrom<IFileReader>(plugin);
+        Assert.IsAssignableFrom<IFileExporterCapability>(plugin);
+        Assert.IsNotAssignableFrom<IFileReaderCapability>(plugin);
         Assert.Equal("skycd-csv-list", plugin.SupportedFormat.FormatId);
         Assert.Contains(".csv", plugin.SupportedFormat.Extensions);
         Assert.False(plugin.SupportedFormat.CanRead);
@@ -124,7 +125,7 @@ public sealed class CsvListExportTests : IDisposable
     {
         var record = Row("track", null, 0) with
         {
-            Properties = new SkyCD.SDK.Properties.PropertiesCollection
+            Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection
             {
                 ["Path"] = "/wrong-path",
                 ["fullpath"] = "/wrong-full-path",

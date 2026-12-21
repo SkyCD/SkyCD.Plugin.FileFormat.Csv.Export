@@ -1,12 +1,13 @@
 using SkyCD.Testing;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Items;
 using System;
 using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.FileFormats;
+
+using SkyCD.SDK.FileFormats.Reading;
+using SkyCD.SDK.FileFormats.Writing;
 using Xunit;
 
 namespace SkyCD.Plugin.FileFormat.Csv.Export.Tests;
@@ -21,8 +22,8 @@ public sealed class CsvCatalogPluginTests : IDisposable
     public void SupportedFormatExposesOnlyTheExporterRole()
     {
         var plugin = new CsvCatalogPlugin();
-        Assert.IsAssignableFrom<IFileExporter>(plugin);
-        Assert.IsNotAssignableFrom<IFileReader>(plugin);
+        Assert.IsAssignableFrom<IFileExporterCapability>(plugin);
+        Assert.IsNotAssignableFrom<IFileReaderCapability>(plugin);
         Assert.Equal("skycd-csv", plugin.SupportedFormat.FormatId);
         Assert.Contains(".csv", plugin.SupportedFormat.Extensions);
         Assert.False(plugin.SupportedFormat.CanRead);
@@ -38,7 +39,7 @@ public sealed class CsvCatalogPluginTests : IDisposable
             new("folder", "A, B", CatalogItemKind.Folder),
             new("file", "quoted \"name\"\nnext line", CatalogItemKind.File) { ParentId = "folder", Size = 5000000000 }
         ];
-        IFileExporter plugin = new CsvCatalogPlugin();
+        IFileExporterCapability plugin = new CsvCatalogPlugin();
 
         var bytesWritten = await plugin.WriteAsync(path, new InMemoryCatalogRepository(records));
 

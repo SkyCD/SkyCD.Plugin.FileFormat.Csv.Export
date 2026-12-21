@@ -1,17 +1,31 @@
 using SkyCD.Testing;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Items;
 using System;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.FileFormats;
+
+using SkyCD.SDK.FileFormats.DataLoss;
 using Xunit;
 
 namespace SkyCD.Plugin.FileFormat.Csv.Export.Tests;
 
 public sealed class CsvContentsStateRoundTripTests
 {
+    [Fact]
+    public async Task BothCsvFormatsReportEveryOmittedCatalogProperty()
+    {
+        using var catalog = new InMemoryCatalogRepository();
+        catalog.Properties["owner"] = "Test owner";
+        catalog.Properties["skycd.custom"] = 42;
+        foreach (var writer in new SkyCD.SDK.FileFormats.Writing.IFileWriterCapability[]
+                 { new CsvCatalogPlugin(), new CsvListExportPlugin(new RecordingTranslationService()) })
+        {
+            var loss = await writer.AssessDataLossAsync("catalog.csv", catalog);
+            Assert.Equal(2, loss[FileFormatDataLossCategories.CatalogMetadata]);
+        }
+    }
+
     [Fact]
     public async Task ExportAssessesOmittedScanStateAndKeepsExistingHeader()
     {
@@ -27,12 +41,7 @@ public sealed class CsvContentsStateRoundTripTests
             var destination = Path.Combine(workspace.FullName, "catalog.csv");
             var plugin = new CsvCatalogPlugin();
             var loss = await plugin.AssessDataLossAsync("catalog.csv", new InMemoryCatalogRepository(records));
-            var warning = Assert.Single(loss, item => item.Category == FileFormatDataLossCategories.Entries &&
-                item.Name == FileFormatDataLossFields.ContentsState);
-            Assert.Equal(2, warning.AffectedCount);
-            Assert.Contains("Unscanned disc", warning.Sample);
-            Assert.Contains("Partial disc", warning.Sample);
-            Assert.DoesNotContain("Complete disc", warning.Sample);
+            Assert.Equal(2, loss[FileFormatDataLossCategories.EntryContentsStates]);
 
             await plugin.WriteAsync(destination, new InMemoryCatalogRepository(records));
 
