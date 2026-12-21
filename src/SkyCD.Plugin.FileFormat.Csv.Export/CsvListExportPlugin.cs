@@ -69,6 +69,7 @@ public sealed class CsvListExportPlugin : IFileExporterCapability
         CancellationToken cancellationToken = default)
     {
         var loss = new FileFormatDataLossCollection();
+        loss.Add(FileFormatDataLossCategories.CatalogMetadata, catalog.Properties.Count);
         await foreach (var record in catalog.Items.GetAll(cancellationToken).WithCancellation(cancellationToken))
         {
             loss.Add(FileFormatDataLossCategories.EntryIds);

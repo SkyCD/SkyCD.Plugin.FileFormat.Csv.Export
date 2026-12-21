@@ -13,6 +13,20 @@ namespace SkyCD.Plugin.FileFormat.Csv.Export.Tests;
 public sealed class CsvContentsStateRoundTripTests
 {
     [Fact]
+    public async Task BothCsvFormatsReportEveryOmittedCatalogProperty()
+    {
+        using var catalog = new InMemoryCatalogRepository();
+        catalog.Properties["owner"] = "Test owner";
+        catalog.Properties["skycd.custom"] = 42;
+        foreach (var writer in new SkyCD.SDK.FileFormats.Writing.IFileWriterCapability[]
+                 { new CsvCatalogPlugin(), new CsvListExportPlugin(new RecordingTranslationService()) })
+        {
+            var loss = await writer.AssessDataLossAsync("catalog.csv", catalog);
+            Assert.Equal(2, loss[FileFormatDataLossCategories.CatalogMetadata]);
+        }
+    }
+
+    [Fact]
     public async Task ExportAssessesOmittedScanStateAndKeepsExistingHeader()
     {
         var workspace = Directory.CreateTempSubdirectory("skycd-csv-scan-state-");
